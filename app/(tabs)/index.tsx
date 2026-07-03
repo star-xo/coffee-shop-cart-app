@@ -1,98 +1,203 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function MenuScreen() {
+  const [menu, setMenu] = useState<any[]>([]);
+  const [favorites, setFavorites] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-export default function HomeScreen() {
+  useEffect(() => {
+    loadMenu();
+    loadFavorites();
+  }, []);
+
+  const loadMenu = async () => {
+    try {
+      const response = await fetch(
+        "https://jsonplaceholder.typicode.com/users"
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to load menu");
+      }
+
+      const data = await response.json();
+
+      const coffees = data.slice(0, 6).map((item: any, index: number) => ({
+        id: index + 1,
+        name: [
+          "Americano",
+          "Latte",
+          "Cappuccino",
+          "Iced Coffee",
+          "Caramel Frappe",
+          "Mocha Frappe",
+        ][index],
+        price: 120 + index * 20,
+      }));
+
+      setMenu(coffees);
+    } catch (error) {
+      setError("No Internet Connection");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadFavorites = async () => {
+    try {
+      const savedFavorites = await AsyncStorage.getItem("favorites");
+
+      if (savedFavorites) {
+        setFavorites(JSON.parse(savedFavorites));
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const toggleFavorite = async (coffee: any) => {
+  try {
+    let updatedFavorites = [...favorites];
+
+    const index = updatedFavorites.findIndex(
+      (item) => item.id === coffee.id
+    );
+
+    if (index >= 0) {
+      // Remove favorite
+      updatedFavorites.splice(index, 1);
+    } else {
+      // Add favorite
+      updatedFavorites.push(coffee);
+    }
+
+    setFavorites(updatedFavorites);
+
+    await AsyncStorage.setItem(
+      "favorites",
+      JSON.stringify(updatedFavorites)
+    );
+  } catch (error) {
+    console.log(error);
+  }
+};;
+
+  if (loading) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator size="large" color="#6F4E37" />
+        <Text>Loading Menu...</Text>
+      </View>
+    );
+  }
+
+  if (error) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.error}>{error}</Text>
+      </View>
+    );
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <View style={styles.container}>
+      <Text style={styles.title}>☕ JMM Coffee Shop Menu</Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <FlatList
+        data={menu}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={({ item }) => {
+          const isFavorite = favorites.some(
+            (fav) => fav.id === item.id
+          );
+
+          return (
+            <View style={styles.card}>
+              <Text style={styles.name}>{item.name}</Text>
+
+              <Text style={styles.price}>₱{item.price}</Text>
+
+              <TouchableOpacity
+                style={styles.button}
+                onPress={() => toggleFavorite(item)}
+              >
+                <Text style={styles.buttonText}>
+                  {isFavorite
+                    ? "X Remove Favorite"
+                    : "🤍 Add Favorite"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          );
+        }}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    padding: 20,
+    backgroundColor: "#FFF8F0",
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+
+  title: {
+    fontSize: 28,
+    fontWeight: "bold",
+    textAlign: "center",
+    color: "#6F4E37",
+    marginBottom: 20,
+  },
+
+  card: {
+    backgroundColor: "white",
+    padding: 15,
+    marginBottom: 15,
+    borderRadius: 10,
+    elevation: 2,
+  },
+
+  name: {
+    fontSize: 20,
+    fontWeight: "bold",
+  },
+
+  price: {
+    fontSize: 16,
+    marginVertical: 10,
+  },
+
+  button: {
+    backgroundColor: "#6F4E37",
+    padding: 10,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+
+  buttonText: {
+    color: "white",
+    fontWeight: "bold",
+  },
+
+  error: {
+    color: "red",
+    fontSize: 18,
   },
 });
